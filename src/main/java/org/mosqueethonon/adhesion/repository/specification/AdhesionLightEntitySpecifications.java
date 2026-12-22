@@ -23,7 +23,7 @@ public class AdhesionLightEntitySpecifications {
             query.orderBy(builder.desc(root.get("dateInscription")));
 
             List<Predicate> predicates = new ArrayList<>();
-            Predicate statutPredicate = null;
+            Predicate andPredicate = null;
 
             if (StringUtils.hasText(criteria.getNom())) {
                 predicates.add(builder.or(builder.like(builder.lower(root.get("nom")), "%" + criteria.getNom().toLowerCase() + "%")));
@@ -43,17 +43,17 @@ public class AdhesionLightEntitySpecifications {
             }
 
             if (criteria.getStatut() != null) {
-                statutPredicate = builder.equal(root.get("statut"), criteria.getStatut());
+                andPredicate = builder.equal(root.get("statut"), criteria.getStatut());
             }
 
             if (StringUtils.hasText(criteria.getProfession())) {
                 Predicate professionPredicate = builder.equal(root.get("profession"), criteria.getProfession());
-                statutPredicate = statutPredicate == null ? professionPredicate : builder.and(statutPredicate, professionPredicate);
+                andPredicate = andPredicate == null ? professionPredicate : builder.and(andPredicate, professionPredicate);
             }
 
             if(predicates.isEmpty()) {
-                if(statutPredicate != null) { // uniquement le filtre statut
-                    return builder.and(statutPredicate);
+                if(andPredicate != null) { // uniquement des filtres exacts (statut et/ou profession)
+                    return builder.and(andPredicate);
                 } else { // Réellement aucun filtre - toujours true (tous les résultats)
                     return builder.or(builder.isTrue(builder.literal(true)));
                 }
@@ -61,7 +61,7 @@ public class AdhesionLightEntitySpecifications {
 
             final Predicate finalPredicateOR = builder.or(predicates.toArray(new Predicate[predicates.size()]));
 
-            return statutPredicate!=null ? builder.and(finalPredicateOR, statutPredicate) : finalPredicateOR;
+            return andPredicate!=null ? builder.and(finalPredicateOR, andPredicate) : finalPredicateOR;
         };
     }
 
