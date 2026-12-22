@@ -41,3 +41,17 @@ databaseChangeLog:
             encoding: UTF-8
             separator: ';'
             quotchar: '"'
+            # Types explicites : sans eux, txtradfr (TEXT) est interprété comme un CLOB et son contenu comme un chemin de fichier
+            columns:
+              - column:
+                  header: cdtradcle
+                  name: cdtradcle
+                  type: STRING
+              - column:
+                  header: cdtradvaleur
+                  name: cdtradvaleur
+                  type: STRING
+              - column:
+                  header: txtradfr
+                  name: txtradfr
+                  type: STRING
