@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.mosqueethonon.adhesion.entity.AdhesionLightEntity;
 import org.mosqueethonon.document.entity.DocumentRequestEntity;
 import org.mosqueethonon.referentiel.entity.PeriodeEntity;
+import org.mosqueethonon.referentiel.entity.ProfessionEntity;
+import org.mosqueethonon.referentiel.entity.TraductionEntity;
+import org.mosqueethonon.referentiel.repository.ProfessionRepository;
+import org.mosqueethonon.referentiel.repository.TraductionRepository;
 import org.mosqueethonon.tarif.entity.TarifEntity;
 import org.mosqueethonon.tarif.enums.ApplicationTarifEnum;
 import org.mosqueethonon.document.enums.DocumentRequestStatutEnum;
@@ -51,9 +55,16 @@ public class TestAdhesionController extends TestController {
     @Autowired
     protected DocumentRequestRepository documentRequestRepository;
 
+    @Autowired
+    private ProfessionRepository professionRepository;
+
+    @Autowired
+    private TraductionRepository traductionRepository;
+
     @BeforeAll
     public void init() {
         this.initTarifAdhesion(this.initPeriodeAdhesion());
+        this.initProfession();
     }
 
     @BeforeEach
@@ -68,6 +79,15 @@ public class TestAdhesionController extends TestController {
         TarifEntity tarifAdhesion = TarifEntity.builder().periode(periode).type(TypeTarifEnum.FIXE).montant(bd(15)).build();
 
         this.tarifRepository.save(tarifAdhesion);
+    }
+
+    private void initProfession() {
+        professionRepository.save(new ProfessionEntity("F1602"));
+        TraductionEntity traduction = new TraductionEntity();
+        traduction.setCle("cdprofcode");
+        traduction.setValeur("F1602");
+        traduction.setFr("Électricien / Électricienne du bâtiment");
+        traductionRepository.save(traduction);
     }
 
     private PeriodeEntity initPeriodeAdhesion() {
@@ -250,5 +270,47 @@ public class TestAdhesionController extends TestController {
 
         AdhesionLightEntity light = adhesionLightRepository.findById(createdAdhesion.getId()).orElseThrow();
         assertFalse(light.getDocumentPending());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    public void testSearchAdhesionsFiltreParProfession() throws Exception {
+        testAdhesion.setNom("AvecProfession");
+        testAdhesion.setMobile("0612345678");
+        testAdhesion.setEmail("avec@profession.fr");
+        testAdhesion.setProfession("F1602");
+        Long idAvec = createAdhesionAndGetId();
+        testAdhesion.setNom("SansProfession");
+        testAdhesion.setProfession(null);
+        createAdhesionAndGetId();
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/adhesions").param("profession", "F1602"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(idAvec))
+                .andExpect(jsonPath("$[0].profession").value("F1602"))
+                .andExpect(jsonPath("$[0].libelleProfession").value("Électricien / Électricienne du bâtiment"))
+                .andExpect(jsonPath("$[0].mobile").value("0612345678"))
+                .andExpect(jsonPath("$[0].email").value("avec@profession.fr"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    public void testCreateAdhesionProfessionInconnueRetourne400() throws Exception {
+        testAdhesion.setProfession("ZZZ99");
+
+        mockMvc.perform(MockMvcRequestBuilders.post("/v1/adhesions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(testAdhesion)))
+                .andExpect(status().isBadRequest());
+    }
+
+    private Long createAdhesionAndGetId() throws Exception {
+        String response = mockMvc.perform(MockMvcRequestBuilders.post("/v1/adhesions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(testAdhesion)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readValue(response, AdhesionDto.class).getId();
     }
 }

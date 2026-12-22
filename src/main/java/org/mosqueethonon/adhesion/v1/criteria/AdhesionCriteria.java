@@ -19,6 +19,7 @@ public class AdhesionCriteria {
     private String prenom;
     private StatutInscriptionEnum statut;
     private BigDecimal montant;
+    private String profession;
     // Annotation permettant à spring de désérialiser à partir d'une string (uniquement utilisé sur les request params => GET)
     // jackson est utilisé lui pour les request body (POST)
     @DateTimeFormat(pattern = APIDateFormats.DATE_FORMAT)

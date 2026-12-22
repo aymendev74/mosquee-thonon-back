@@ -34,6 +34,8 @@ public class AdhesionDto implements IMailObject {
     private StatutInscriptionEnum statut;
     private BigDecimal montant;
     private Integer noMembre;
+    /** Code ROME de la profession (facultatif). */
+    private String profession;
 
     public void normalize() {
         this.setNom(StringUtils.normalize(this.getNom()));

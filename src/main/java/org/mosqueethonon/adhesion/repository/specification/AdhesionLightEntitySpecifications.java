@@ -46,6 +46,11 @@ public class AdhesionLightEntitySpecifications {
                 statutPredicate = builder.equal(root.get("statut"), criteria.getStatut());
             }
 
+            if (StringUtils.hasText(criteria.getProfession())) {
+                Predicate professionPredicate = builder.equal(root.get("profession"), criteria.getProfession());
+                statutPredicate = statutPredicate == null ? professionPredicate : builder.and(statutPredicate, professionPredicate);
+            }
+
             if(predicates.isEmpty()) {
                 if(statutPredicate != null) { // uniquement le filtre statut
                     return builder.and(statutPredicate);

@@ -53,6 +53,8 @@ public class AdhesionEntity implements Auditable {
     private BigDecimal montant;
     @Column(name = "noadhemembre")
     private Integer noMembre;
+    @Column(name = "cdadheprofession")
+    private String profession;
     @Embedded
     private Signature signature;
     @Version

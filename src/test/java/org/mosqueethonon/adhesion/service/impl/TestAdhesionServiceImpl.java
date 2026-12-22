@@ -16,7 +16,9 @@ import org.mosqueethonon.document.entity.DocumentEntity;
 import org.mosqueethonon.document.enums.DocumentMetadataKeyEnum;
 import org.mosqueethonon.document.enums.DocumentRequestTypeEnum;
 import org.mosqueethonon.mail.enums.MailRequestTypeEnum;
+import org.mosqueethonon.common.exception.BadRequestException;
 import org.mosqueethonon.common.exception.ResourceNotFoundException;
+import org.mosqueethonon.referentiel.service.ProfessionService;
 import org.mosqueethonon.adhesion.repository.AdhesionRepository;
 import org.mosqueethonon.document.repository.DocumentRepository;
 import org.mosqueethonon.document.repository.DocumentRequestRepository;
@@ -68,6 +70,9 @@ public class TestAdhesionServiceImpl {
 
     @Mock
     private DocumentService documentService;
+
+    @Mock
+    private ProfessionService professionService;
 
     // Horloge réelle sur le fuseau de l'application : comportement identique à avant
     // l'injection du Clock. Utiliser Clock.fixed(...) pour un test sensible à la date.
@@ -413,5 +418,114 @@ public class TestAdhesionServiceImpl {
         // Assert
         assertNotNull(result);
         assertNull(result.getIdDocument());
+    }
+
+    // ---------------------------------------------------------------------------
+    // Tests profession
+    // ---------------------------------------------------------------------------
+
+    @Test
+    public void testCreateAdhesionAvecProfessionInconnueLeveBadRequest() {
+        AdhesionDto adhesionDto = new AdhesionDto();
+        adhesionDto.setProfession("ZZZ99");
+        when(professionService.exists("ZZZ99")).thenReturn(false);
+
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> adhesionService.createAdhesion(adhesionDto));
+
+        assertEquals("La profession ZZZ99 n'existe pas dans le référentiel", exception.getMessage());
+        verify(adhesionRepository, never()).save(any());
+    }
+
+    @Test
+    public void testCreateAdhesionSansProfessionNeValidePas() {
+        AdhesionEntity adhesionEntity = new AdhesionEntity();
+        adhesionEntity.setId(1L);
+        when(adhesionRepository.save(any())).thenReturn(adhesionEntity);
+
+        adhesionService.createAdhesion(new AdhesionDto());
+
+        verifyNoInteractions(professionService);
+    }
+
+    @Test
+    public void testCreateAdhesionAvecProfessionBlancheEstRamenieeANull() {
+        AdhesionDto adhesionDto = new AdhesionDto();
+        adhesionDto.setProfession("  ");
+        when(adhesionRepository.save(any())).thenAnswer(inv -> {
+            AdhesionEntity saved = inv.getArgument(0);
+            saved.setId(1L);
+            return saved;
+        });
+
+        adhesionService.createAdhesion(adhesionDto);
+
+        verifyNoInteractions(professionService);
+        verify(adhesionRepository).save(argThat((AdhesionEntity e) -> e.getProfession() == null));
+    }
+
+    @Test
+    public void testCreateAdhesionAvecProfessionValidePersisteLeCode() {
+        AdhesionDto adhesionDto = new AdhesionDto();
+        adhesionDto.setProfession("F1602");
+        when(professionService.exists("F1602")).thenReturn(true);
+        when(adhesionRepository.save(any())).thenAnswer(inv -> {
+            AdhesionEntity saved = inv.getArgument(0);
+            saved.setId(1L);
+            return saved;
+        });
+
+        AdhesionDto result = adhesionService.createAdhesion(adhesionDto);
+
+        verify(adhesionRepository).save(argThat((AdhesionEntity e) -> "F1602".equals(e.getProfession())));
+        assertEquals("F1602", result.getProfession());
+    }
+
+    @Test
+    public void testUpdateAdhesionAvecProfessionInconnueLeveBadRequest() {
+        Long id = 1L;
+        AdhesionDto adhesionDto = new AdhesionDto();
+        adhesionDto.setProfession("ZZZ99");
+        AdhesionEntity adhesionEntity = new AdhesionEntity();
+        adhesionEntity.setId(id);
+        when(adhesionRepository.findById(id)).thenReturn(Optional.of(adhesionEntity));
+        when(professionService.exists("ZZZ99")).thenReturn(false);
+
+        assertThrows(BadRequestException.class,
+                () -> adhesionService.updateAdhesion(id, adhesionDto, AdhesionSaveCriteria.builder().build()));
+
+        verify(adhesionRepository, never()).save(any());
+    }
+
+    @Test
+    public void testUpdateAdhesionSansProfessionReussit() {
+        Long id = 1L;
+        AdhesionDto adhesionDto = new AdhesionDto();
+        AdhesionEntity adhesionEntity = new AdhesionEntity();
+        adhesionEntity.setId(id);
+        adhesionEntity.setProfession("F1602");
+        when(adhesionRepository.findById(id)).thenReturn(Optional.of(adhesionEntity));
+        when(adhesionRepository.save(adhesionEntity)).thenReturn(adhesionEntity);
+
+        AdhesionDto result = adhesionService.updateAdhesion(id, adhesionDto, AdhesionSaveCriteria.builder().build());
+
+        assertNotNull(result);
+        assertNull(adhesionEntity.getProfession());
+        verifyNoInteractions(professionService);
+    }
+
+    @Test
+    public void testUpdateAdhesionAvecProfessionValideReussit() {
+        Long id = 1L;
+        AdhesionDto adhesionDto = new AdhesionDto();
+        adhesionDto.setProfession("F1602");
+        AdhesionEntity adhesionEntity = new AdhesionEntity();
+        adhesionEntity.setId(id);
+        when(adhesionRepository.findById(id)).thenReturn(Optional.of(adhesionEntity));
+        when(adhesionRepository.save(adhesionEntity)).thenReturn(adhesionEntity);
+        when(professionService.exists("F1602")).thenReturn(true);
+
+        adhesionService.updateAdhesion(id, adhesionDto, AdhesionSaveCriteria.builder().build());
+
+        assertEquals("F1602", adhesionEntity.getProfession());
     }
 }
