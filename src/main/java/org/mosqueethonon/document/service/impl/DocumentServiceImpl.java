@@ -3,9 +3,11 @@ package org.mosqueethonon.document.service.impl;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.mosqueethonon.common.security.ApplicationConfiguration;
+import org.mosqueethonon.document.entity.DocumentArchiveEntity;
 import org.mosqueethonon.document.entity.DocumentEntity;
 import org.mosqueethonon.document.entity.DocumentMetadataEntity;
 import org.mosqueethonon.common.exception.ResourceNotFoundException;
+import org.mosqueethonon.document.repository.DocumentArchiveRepository;
 import org.mosqueethonon.document.repository.DocumentRepository;
 import org.mosqueethonon.document.service.DocumentGenerator;
 import org.mosqueethonon.document.service.DocumentService;
@@ -20,6 +22,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,9 +35,14 @@ import java.util.Optional;
 @Slf4j
 public class DocumentServiceImpl implements DocumentService {
 
+    private static final String ARCHIVES_DIRECTORY = "archives";
+    private static final DateTimeFormatter ARCHIVE_TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
     private final DocumentRepository documentRepository;
+    private final DocumentArchiveRepository documentArchiveRepository;
     private final PdfGeneratorService pdfGeneratorService;
     private final ApplicationConfiguration applicationConfiguration;
+    private final Clock clock;
 
     @Override
     public <T> DocumentEntity generateOrUpdateDocument(DocumentGenerator<T> generator, T entity) {
@@ -81,12 +92,61 @@ public class DocumentServiceImpl implements DocumentService {
     private <T> DocumentEntity regenerateDocument(DocumentEntity doc, DocumentGenerator<T> generator, T entity, String newHash, String relativePath) {
         Map<String, Object> variables = generator.buildTemplateVariables(entity);
         byte[] pdfContent = this.pdfGeneratorService.generatePdf(generator.getTemplateName(), variables);
+        this.archivePreviousVersion(doc);
         this.writeFile(relativePath, pdfContent);
 
+        doc.setCode(generator.getCode());
         doc.setHash(newHash);
         doc.getMetadonnees().clear();
         doc.getMetadonnees().addAll(generator.buildMetadata(entity));
         return this.documentRepository.save(doc);
+    }
+
+    /**
+     * Copie le PDF courant dans le sous-dossier "archives" de son dossier, puis enregistre l'archive en base.
+     * Sans fichier courant (déjà perdu), il n'y a rien à archiver.
+     */
+    private void archivePreviousVersion(DocumentEntity doc) {
+        Path currentFile = resolveAbsolutePath(doc.getChemin());
+        if (!Files.exists(currentFile)) {
+            log.warn("Fichier courant introuvable, aucune archive créée : {}", currentFile);
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now(this.clock);
+        Path archiveFile = this.buildUniqueArchivePath(currentFile, now);
+        try {
+            Files.createDirectories(archiveFile.getParent());
+            Files.copy(currentFile, archiveFile);
+        } catch (IOException e) {
+            log.error("Erreur lors de l'archivage du document PDF : {}", currentFile, e);
+            throw new RuntimeException("Impossible d'archiver le document PDF", e);
+        }
+
+        DocumentArchiveEntity archive = new DocumentArchiveEntity();
+        archive.setIdDocument(doc.getId());
+        archive.setCode(doc.getCode());
+        archive.setHash(doc.getHash());
+        archive.setChemin(this.toRelativePath(archiveFile));
+        archive.setDateArchivage(now);
+        this.documentArchiveRepository.save(archive);
+        log.info("Document archivé : {}", archiveFile);
+    }
+
+    private Path buildUniqueArchivePath(Path currentFile, LocalDateTime now) {
+        String fileName = currentFile.getFileName().toString();
+        String baseName = fileName.toLowerCase().endsWith(".pdf") ? fileName.substring(0, fileName.length() - 4) : fileName;
+        Path archivesDir = currentFile.getParent().resolve(ARCHIVES_DIRECTORY);
+        String prefix = baseName + "_" + now.format(ARCHIVE_TIMESTAMP_FORMAT);
+        Path candidate = archivesDir.resolve(prefix + ".pdf");
+        for (int suffix = 2; Files.exists(candidate); suffix++) {
+            candidate = archivesDir.resolve(prefix + "_" + suffix + ".pdf");
+        }
+        return candidate;
+    }
+
+    private String toRelativePath(Path absolutePath) {
+        Path basePath = Paths.get(this.applicationConfiguration.getDocuments().getBasePath());
+        return basePath.relativize(absolutePath).toString().replace('\\', '/');
     }
 
     private <T> DocumentEntity createNewDocument(DocumentGenerator<T> generator, T entity, String hash, String relativePath, String fileName, String annee) {
@@ -128,7 +188,11 @@ public class DocumentServiceImpl implements DocumentService {
             log.warn("Document non trouvé pour suppression, id = {}", documentId);
             return;
         }
-        Path filePath = resolveAbsolutePath(doc.getChemin());
+        List<Path> filesToDelete = new ArrayList<>();
+        filesToDelete.add(resolveAbsolutePath(doc.getChemin()));
+        this.documentArchiveRepository.findByIdDocument(documentId)
+                .forEach(archive -> filesToDelete.add(resolveAbsolutePath(archive.getChemin())));
+        this.documentArchiveRepository.deleteByIdDocument(documentId);
         this.documentRepository.delete(doc); // suppression en base dans la transaction
 
         // Suppression physique planifiée après commit (irréversible, donc hors transaction)
@@ -136,12 +200,14 @@ public class DocumentServiceImpl implements DocumentService {
             new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    try {
-                        boolean deleted = Files.deleteIfExists(filePath);
-                        if (deleted) log.info("Fichier physique supprimé : {}", filePath);
-                        else log.warn("Fichier physique introuvable lors de la suppression : {}", filePath);
-                    } catch (IOException e) {
-                        log.error("Erreur lors de la suppression physique du fichier : {}", filePath, e);
+                    for (Path filePath : filesToDelete) {
+                        try {
+                            boolean deleted = Files.deleteIfExists(filePath);
+                            if (deleted) log.info("Fichier physique supprimé : {}", filePath);
+                            else log.warn("Fichier physique introuvable lors de la suppression : {}", filePath);
+                        } catch (IOException e) {
+                            log.error("Erreur lors de la suppression physique du fichier : {}", filePath, e);
+                        }
                     }
                 }
             }

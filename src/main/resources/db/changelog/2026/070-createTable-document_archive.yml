@@ -1,0 +1,49 @@
+databaseChangeLog:
+  - changeSet:
+      id: 070-createTable-document_archive
+      author: Aymen
+      changes:
+        - createTable:
+            tableName: document_archive
+            schemaName: moth
+            columns:
+              - column:
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: document_archive_pkey
+                  name: iddoar
+                  startWith: 1
+                  type: BIGINT
+              - column:
+                  name: iddocu
+                  constraints:
+                    nullable: false
+                  type: BIGINT
+              - column:
+                  name: cddoartype
+                  type: VARCHAR(50)
+              - column:
+                  name: txdoarchemin
+                  constraints:
+                    nullable: false
+                  type: VARCHAR(500)
+              - column:
+                  name: txdoarhash
+                  type: VARCHAR(255)
+              - column:
+                  name: dtdoararchivage
+                  constraints:
+                    nullable: false
+                  type: TIMESTAMP WITHOUT TIME ZONE
+
+        - addForeignKeyConstraint:
+            baseTableName: document_archive
+            baseTableSchemaName: moth
+            baseColumnNames: iddocu
+            constraintName: fk_document_archive_document
+            referencedTableName: document
+            referencedTableSchemaName: moth
+            referencedColumnNames: iddocu
+            onDelete: CASCADE
