@@ -56,7 +56,8 @@ public class DocumentController {
             if (!this.securityContext.hasRole("ROLE_TRESORIER") && !this.securityContext.hasRole("ROLE_ADMIN")) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé à ce document");
             }
-        } else if ("INS-ADULTE-001".equals(documentCode) || "INS-ENFANT-001".equals(documentCode)) {
+        } else if ("INS-ADULTE-001".equals(documentCode) || "INS-ADULTE-002".equals(documentCode)
+                || "INS-ENFANT-001".equals(documentCode) || "INS-ENFANT-002".equals(documentCode)) {
             // Documents inscription : accessible aux ENSEIGNANT et ADMIN
             if (!this.securityContext.hasRole("ROLE_ENSEIGNANT") && !this.securityContext.hasRole("ROLE_ADMIN")) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé à ce document");

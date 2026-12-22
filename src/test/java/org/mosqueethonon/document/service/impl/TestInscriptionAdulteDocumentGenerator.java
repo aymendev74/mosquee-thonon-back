@@ -45,7 +45,7 @@ public class TestInscriptionAdulteDocumentGenerator {
 
     @Test
     public void testGetCode() {
-        assertEquals("INS-ADULTE-001", generator.getCode());
+        assertEquals("INS-ADULTE-002", generator.getCode());
     }
 
     @Test
@@ -55,7 +55,7 @@ public class TestInscriptionAdulteDocumentGenerator {
 
     @Test
     public void testGetTemplateName() {
-        assertEquals("documents/ins-adulte-001", generator.getTemplateName());
+        assertEquals("documents/ins-adulte-002", generator.getTemplateName());
     }
 
     @Test
