@@ -51,7 +51,7 @@ public class DocumentController {
         // Vérification des permissions selon le type de document
         String documentCode = document.getCode();
 
-        if ("ADHESION-001".equals(documentCode)) {
+        if ("ADHESION-001".equals(documentCode) || "ADHESION-002".equals(documentCode)) {
             // Documents adhésion : accessible aux TRESORIER et ADMIN
             if (!this.securityContext.hasRole("ROLE_TRESORIER") && !this.securityContext.hasRole("ROLE_ADMIN")) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé à ce document");

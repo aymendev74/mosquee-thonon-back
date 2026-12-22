@@ -281,6 +281,55 @@ public class TestDocumentController {
     }
 
     // -----------------------------------------------------------------------
+    // Groupe 2 bis : Document ADHESION-002 — non-propriétaires
+    // -----------------------------------------------------------------------
+
+    @Nested
+    class QuandDocumentEstAdhesion002 {
+
+        @BeforeEach
+        void setUp() {
+            when(documentService.findById(DOCUMENT_ID)).thenReturn(buildDocument("ADHESION-002", OWNER_USER_ID));
+        }
+
+        @Test
+        void tresorierNonProprietairePeutAccederAdhesion002() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_TRESORIER")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        @Test
+        void adminNonProprietairePeutAccederAdhesion002() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_TRESORIER")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        @Test
+        void enseignantNePeutPasAccederAdhesion002() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_TRESORIER")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(false);
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> documentController.getDocumentContent(DOCUMENT_ID));
+            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // Groupe 3 : Document INS-ADULTE-001 — non-propriétaires
     // -----------------------------------------------------------------------
 

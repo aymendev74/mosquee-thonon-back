@@ -1,21 +1,29 @@
 package org.mosqueethonon.document.service.impl;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mosqueethonon.adhesion.entity.AdhesionEntity;
 import org.mosqueethonon.document.entity.DocumentMetadataEntity;
+import org.mosqueethonon.referentiel.service.ProfessionService;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 public class TestAdhesionDocumentGenerator {
+
+    @Mock
+    private ProfessionService professionService;
 
     @InjectMocks
     private AdhesionDocumentGenerator generator;
@@ -25,8 +33,8 @@ public class TestAdhesionDocumentGenerator {
     // -----------------------------------------------------------------------
 
     @Test
-    public void testGetCode() {
-        assertEquals("ADHESION-001", generator.getCode());
+    public void testGetCodeEstAdhesion002() {
+        assertEquals("ADHESION-002", generator.getCode());
     }
 
     @Test
@@ -35,8 +43,8 @@ public class TestAdhesionDocumentGenerator {
     }
 
     @Test
-    public void testGetTemplateName() {
-        assertEquals("documents/adhesion-001", generator.getTemplateName());
+    public void testGetTemplateNameEstAdhesion002() {
+        assertEquals("documents/adhesion-002", generator.getTemplateName());
     }
 
     @Test
@@ -112,6 +120,53 @@ public class TestAdhesionDocumentGenerator {
         assertEquals("12 rue des Fleurs", variables.get("numeroEtRue"));
         assertEquals(74200, variables.get("codePostal"));
         assertEquals("Thonon-les-Bains", variables.get("ville"));
+    }
+
+    // -----------------------------------------------------------------------
+    // buildTemplateVariables — profession
+    // -----------------------------------------------------------------------
+
+    @Test
+    public void testBuildTemplateVariablesContientLeLibelleProfession() {
+        // GIVEN
+        AdhesionEntity entity = buildEntityMinimal();
+        entity.setProfession("F1602");
+        when(professionService.findLibelle("F1602")).thenReturn(Optional.of("Électricien / Électricienne"));
+
+        // WHEN
+        Map<String, Object> variables = generator.buildTemplateVariables(entity);
+
+        // THEN
+        assertEquals("Électricien / Électricienne", variables.get("profession"));
+    }
+
+    @Test
+    public void testBuildTemplateVariablesProfessionNullSiAbsente() {
+        // GIVEN
+        AdhesionEntity entity = buildEntityMinimal();
+        entity.setProfession(null);
+
+        // WHEN
+        Map<String, Object> variables = generator.buildTemplateVariables(entity);
+
+        // THEN
+        assertTrue(variables.containsKey("profession"));
+        assertNull(variables.get("profession"));
+        verifyNoInteractions(professionService);
+    }
+
+    @Test
+    public void testBuildTemplateVariablesProfessionNullSiCodeInconnu() {
+        // GIVEN
+        AdhesionEntity entity = buildEntityMinimal();
+        entity.setProfession("ZZZZZ");
+        when(professionService.findLibelle("ZZZZZ")).thenReturn(Optional.empty());
+
+        // WHEN
+        Map<String, Object> variables = generator.buildTemplateVariables(entity);
+
+        // THEN
+        assertNull(variables.get("profession"));
     }
 
     // -----------------------------------------------------------------------
@@ -237,6 +292,20 @@ public class TestAdhesionDocumentGenerator {
 
         // THEN
         assertNotEquals(hash1, hash2);
+    }
+
+    @Test
+    public void testComputeHashChangeQuandLaProfessionChange() {
+        // GIVEN
+        AdhesionEntity entity1 = buildEntityComplete();
+        entity1.setProfession("F1602");
+        AdhesionEntity entity2 = buildEntityComplete();
+        entity2.setProfession("M1805");
+        AdhesionEntity entity3 = buildEntityComplete();
+
+        // WHEN THEN
+        assertNotEquals(generator.computeHash(entity1), generator.computeHash(entity2));
+        assertNotEquals(generator.computeHash(entity1), generator.computeHash(entity3));
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.mosqueethonon.document.entity.DocumentMetadataEntity;
 import org.mosqueethonon.document.enums.DocumentMetadataKeyEnum;
 import org.mosqueethonon.document.service.DocumentGenerator;
 import org.mosqueethonon.common.util.HashUtils;
+import org.mosqueethonon.referentiel.service.ProfessionService;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -18,9 +19,11 @@ import java.util.Map;
 @AllArgsConstructor
 public class AdhesionDocumentGenerator implements DocumentGenerator<AdhesionEntity> {
 
+    private final ProfessionService professionService;
+
     @Override
     public String getCode() {
-        return "ADHESION-001";
+        return "ADHESION-002";
     }
 
     @Override
@@ -30,7 +33,7 @@ public class AdhesionDocumentGenerator implements DocumentGenerator<AdhesionEnti
 
     @Override
     public String getTemplateName() {
-        return "documents/adhesion-001";
+        return "documents/adhesion-002";
     }
 
     @Override
@@ -65,6 +68,7 @@ public class AdhesionDocumentGenerator implements DocumentGenerator<AdhesionEnti
         variables.put("soussigneLibelle", getSoussigneLibelle(entity.getTitre()));
         variables.put("etatCivil", getEtatCivil(entity.getTitre()));
         variables.put("montant", getMontant(entity));
+        variables.put("profession", getProfessionLibelle(entity));
         return variables;
     }
 
@@ -82,6 +86,7 @@ public class AdhesionDocumentGenerator implements DocumentGenerator<AdhesionEnti
         sb.append("|").append(entity.getCodePostal());
         sb.append("|").append(entity.getVille());
         sb.append("|").append(getMontant(entity));
+        sb.append("|").append(entity.getProfession());
         return HashUtils.sha256(sb.toString());
     }
 
@@ -101,6 +106,13 @@ public class AdhesionDocumentGenerator implements DocumentGenerator<AdhesionEnti
 
     private String getSoussigneLibelle(String titre) {
         return "M".equals(titre) ? "Je soussigné" : "Je soussignée";
+    }
+
+    private String getProfessionLibelle(AdhesionEntity entity) {
+        if (entity.getProfession() == null) {
+            return null;
+        }
+        return professionService.findLibelle(entity.getProfession()).orElse(null);
     }
 
     private BigDecimal getMontant(AdhesionEntity entity) {
