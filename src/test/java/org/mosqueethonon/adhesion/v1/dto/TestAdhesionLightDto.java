@@ -47,6 +47,10 @@ public class TestAdhesionLightDto {
 
         AdhesionLightDto adhesionDto = new AdhesionLightDto();
         adhesionDto.setDateInscription(LocalDateTime.of(2024, 5, 17, 6, 15));
+        adhesionDto.setMobile("0612345678");
+        adhesionDto.setEmail("a@b.fr");
+        adhesionDto.setProfession("F1602");
+        adhesionDto.setLibelleProfession("Électricien / Électricienne du bâtiment");
 
         // Serialization
         String jsonString = objectMapper.writeValueAsString(adhesionDto);
@@ -57,5 +61,9 @@ public class TestAdhesionLightDto {
         AdhesionLightDto deserializedAdhesion = objectMapper.readValue(jsonString, AdhesionLightDto.class);
         assertNotNull(deserializedAdhesion);
         assertEquals(adhesionDto.getDateInscription(), deserializedAdhesion.getDateInscription());
+        assertEquals("0612345678", deserializedAdhesion.getMobile());
+        assertEquals("a@b.fr", deserializedAdhesion.getEmail());
+        assertEquals("F1602", deserializedAdhesion.getProfession());
+        assertEquals("Électricien / Électricienne du bâtiment", deserializedAdhesion.getLibelleProfession());
     }
 }

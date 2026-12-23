@@ -25,7 +25,7 @@ public class InscriptionAdulteDocumentGenerator implements DocumentGenerator<Ins
 
     @Override
     public String getCode() {
-        return "INS-ADULTE-001";
+        return "INS-ADULTE-002";
     }
 
     @Override
@@ -35,7 +35,7 @@ public class InscriptionAdulteDocumentGenerator implements DocumentGenerator<Ins
 
     @Override
     public String getTemplateName() {
-        return "documents/ins-adulte-001";
+        return "documents/ins-adulte-002";
     }
 
     @Override

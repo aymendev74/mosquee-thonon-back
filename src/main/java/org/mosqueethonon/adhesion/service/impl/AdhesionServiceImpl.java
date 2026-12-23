@@ -27,6 +27,7 @@ import org.mosqueethonon.adhesion.v1.dto.AdhesionDto;
 import org.mosqueethonon.adhesion.v1.dto.AdhesionSaveCriteria;
 import org.mosqueethonon.inscription.enums.StatutInscriptionEnum;
 import org.mosqueethonon.adhesion.v1.mapper.AdhesionMapper;
+import org.mosqueethonon.referentiel.service.ProfessionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,11 +60,14 @@ public class AdhesionServiceImpl implements AdhesionService {
 
     private DocumentService documentService;
 
+    private ProfessionService professionService;
+
     @Override
     @Transactional
     public AdhesionDto createAdhesion(AdhesionDto adhesionDto) {
         // Normalisation des chaines de caractères saisies par l'utilisateur
         adhesionDto.normalize();
+        this.validateProfession(adhesionDto);
         AdhesionEntity adhesionEntity = new AdhesionEntity();
         this.adhesionMapper.updateAdhesion(adhesionDto, adhesionEntity);
         adhesionEntity.setDateInscription(LocalDateTime.now(clock));
@@ -147,6 +151,7 @@ public class AdhesionServiceImpl implements AdhesionService {
         if (adhesion == null) {
             throw new IllegalArgumentException("Inscription not found ! idinsc = " + id);
         }
+        this.validateProfession(adhesiondto);
         boolean isStatutChangedToValidated = this.isStatutChangedToValidated(adhesion.getStatut(), adhesiondto.getStatut());
         this.adhesionMapper.updateAdhesion(adhesiondto, adhesion);
         adhesion = this.adhesionRepository.save(adhesion);
@@ -158,6 +163,21 @@ public class AdhesionServiceImpl implements AdhesionService {
         this.documentRepository.findByMetadataKeyAndValue(DocumentMetadataKeyEnum.ID_ADHESION, String.valueOf(resultAdhesiondto.getId()))
                 .ifPresent(doc -> resultAdhesiondto.setIdDocument(doc.getId()));
         return resultAdhesiondto;
+    }
+
+    /**
+     * Une profession blanche est ramenée à {@code null} ; un code renseigné doit exister dans le référentiel.
+     */
+    private void validateProfession(AdhesionDto adhesionDto) {
+        String code = adhesionDto.getProfession();
+        if (code == null) {
+            return;
+        }
+        if (code.isBlank()) {
+            adhesionDto.setProfession(null);
+        } else if (!this.professionService.exists(code)) {
+            throw new BadRequestException("La profession " + code + " n'existe pas dans le référentiel");
+        }
     }
 
     private boolean isStatutChangedToValidated(StatutInscriptionEnum oldStatut, StatutInscriptionEnum newStatut) {

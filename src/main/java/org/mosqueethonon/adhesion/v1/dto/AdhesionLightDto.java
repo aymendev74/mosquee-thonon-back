@@ -20,5 +20,9 @@ public class AdhesionLightDto {
     private LocalDateTime dateInscription;
     private Long idDocument;
     private Boolean documentPending;
+    private String mobile;
+    private String email;
+    private String profession;
+    private String libelleProfession;
 
 }

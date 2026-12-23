@@ -1,0 +1,57 @@
+databaseChangeLog:
+  - changeSet:
+      id: 068-createTable-ref_profession
+      author: Aymen
+      changes:
+        # Référentiel des professions (codes ROME 4 de France Travail). Les libellés sont portés
+        # par ref_traduction (clé cdprofcode), comme pour les matières.
+        - createTable:
+            tableName: ref_profession
+            schemaName: moth
+            columns:
+              - column:
+                  autoIncrement: true
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: ref_profession_pkey
+                  name: idprof
+                  startWith: 1
+                  type: BIGINT
+              - column:
+                  name: cdprofcode
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: unique_cdprofcode_constraint
+                  type: VARCHAR(5)
+
+        - loadData:
+            tableName: ref_profession
+            schemaName: moth
+            file: db/changelog/data/profession.csv
+            encoding: UTF-8
+            separator: ';'
+            quotchar: '"'
+
+        - loadData:
+            tableName: ref_traduction
+            schemaName: moth
+            file: db/changelog/data/traduction-profession.csv
+            encoding: UTF-8
+            separator: ';'
+            quotchar: '"'
+            # Types explicites : sans eux, txtradfr (TEXT) est interprété comme un CLOB et son contenu comme un chemin de fichier
+            columns:
+              - column:
+                  header: cdtradcle
+                  name: cdtradcle
+                  type: STRING
+              - column:
+                  header: cdtradvaleur
+                  name: cdtradvaleur
+                  type: STRING
+              - column:
+                  header: txtradfr
+                  name: txtradfr
+                  type: STRING

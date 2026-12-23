@@ -16,12 +16,18 @@ SELECT
         WHERE dr.cddoretype = 'ADHESION'
           AND dr.iddorebusi = a.idadhe
           AND dr.cddorestatut = 'PENDING'
-    ) AS documentpending
+    ) AS documentpending,
+    a.txadhemobile AS mobile,
+    a.txadheemail AS email,
+    a.cdadheprofession AS profession,
+    tr.txtradfr AS libelleprofession
 FROM moth.adhesion a
          INNER JOIN moth.tarif t ON t.idtari = a.idtari
          LEFT JOIN (moth.document_metadata dm
     JOIN moth.document d ON d.iddocu = dm.iddocu)
                    ON (dm.cddomecle = 'ID_ADHESION' AND dm.txdomevaleur = CAST(a.idadhe AS VARCHAR))
+         LEFT JOIN moth.ref_traduction tr
+                   ON (tr.cdtradcle = 'cdprofcode' AND tr.cdtradvaleur = a.cdadheprofession)
 ;
 
 CREATE VIEW moth.v_inscription_light AS

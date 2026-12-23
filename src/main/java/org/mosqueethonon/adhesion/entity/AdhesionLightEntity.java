@@ -32,5 +32,13 @@ public class AdhesionLightEntity {
     private Long idDocument;
     @Column(name = "documentpending")
     private Boolean documentPending;
+    @Column(name = "mobile")
+    private String mobile;
+    @Column(name = "email")
+    private String email;
+    @Column(name = "profession")
+    private String profession;
+    @Column(name = "libelleprofession")
+    private String libelleProfession;
 
 }

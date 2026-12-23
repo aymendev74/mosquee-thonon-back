@@ -80,6 +80,7 @@ public class SecurityConfig {
                         .requestMatchers("/v1/eleves/**/**").hasRole("ENSEIGNANT")
                         .requestMatchers("/v1/bulletins/**").hasRole("ENSEIGNANT")
                         .requestMatchers("/v1/matieres").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/professions").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/documents/**").authenticated()
                         .requestMatchers(HttpMethod.OPTIONS, "/v1/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/login").permitAll()

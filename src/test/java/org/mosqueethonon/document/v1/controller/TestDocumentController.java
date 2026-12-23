@@ -136,6 +136,36 @@ public class TestDocumentController {
         }
 
         /**
+         * Le propriétaire d'un document INS-ADULTE-002 peut y accéder.
+         */
+        @Test
+        void proprietairePeutAccederDocumentInscriptionAdulteV002() {
+            DocumentEntity doc = buildDocument("INS-ADULTE-002", OWNER_USER_ID);
+            when(documentService.findById(DOCUMENT_ID)).thenReturn(doc);
+            givenOwnerAuthenticated();
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+        }
+
+        /**
+         * Le propriétaire d'un document INS-ENFANT-002 peut y accéder.
+         */
+        @Test
+        void proprietairePeutAccederDocumentInscriptionEnfantV002() {
+            DocumentEntity doc = buildDocument("INS-ENFANT-002", OWNER_USER_ID);
+            when(documentService.findById(DOCUMENT_ID)).thenReturn(doc);
+            givenOwnerAuthenticated();
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+        }
+
+        /**
          * Le propriétaire d'un document INS-ENFANT-001 peut y accéder.
          */
         @Test
@@ -281,6 +311,55 @@ public class TestDocumentController {
     }
 
     // -----------------------------------------------------------------------
+    // Groupe 2 bis : Document ADHESION-002 — non-propriétaires
+    // -----------------------------------------------------------------------
+
+    @Nested
+    class QuandDocumentEstAdhesion002 {
+
+        @BeforeEach
+        void setUp() {
+            when(documentService.findById(DOCUMENT_ID)).thenReturn(buildDocument("ADHESION-002", OWNER_USER_ID));
+        }
+
+        @Test
+        void tresorierNonProprietairePeutAccederAdhesion002() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_TRESORIER")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        @Test
+        void adminNonProprietairePeutAccederAdhesion002() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_TRESORIER")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        @Test
+        void enseignantNePeutPasAccederAdhesion002() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_TRESORIER")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(false);
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> documentController.getDocumentContent(DOCUMENT_ID));
+            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // Groupe 3 : Document INS-ADULTE-001 — non-propriétaires
     // -----------------------------------------------------------------------
 
@@ -391,6 +470,126 @@ public class TestDocumentController {
 
         /**
          * Le TRESORIER (non propriétaire) ne doit PAS pouvoir accéder à INS-ENFANT-001.
+         */
+        @Test
+        void tresorierNePeutPasAccederInscriptionEnfant() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_ENSEIGNANT")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(false);
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> documentController.getDocumentContent(DOCUMENT_ID));
+            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        }
+    }
+
+    // Version 002 (adulte)
+
+    @Nested
+    class QuandDocumentEstInscriptionAdulteV002 {
+
+        private DocumentEntity docInsAdulte;
+
+        @BeforeEach
+        void setUp() {
+            docInsAdulte = buildDocument("INS-ADULTE-002", OWNER_USER_ID);
+            when(documentService.findById(DOCUMENT_ID)).thenReturn(docInsAdulte);
+        }
+
+        /**
+         * L'ENSEIGNANT (non propriétaire) peut accéder à INS-ADULTE-002.
+         */
+        @Test
+        void enseignantNonProprietairePeutAccederInscriptionAdulte() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            // hasRole("ROLE_ENSEIGNANT") = true => court-circuit && => hasRole("ROLE_ADMIN") non évalué
+            when(securityContext.hasRole("ROLE_ENSEIGNANT")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        /**
+         * L'ADMIN (non propriétaire) peut accéder à INS-ADULTE-002.
+         */
+        @Test
+        void adminNonProprietairePeutAccederInscriptionAdulte() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_ENSEIGNANT")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        /**
+         * Le TRESORIER (non propriétaire) ne doit PAS pouvoir accéder à INS-ADULTE-002.
+         */
+        @Test
+        void tresorierNePeutPasAccederInscriptionAdulte() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_ENSEIGNANT")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(false);
+
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> documentController.getDocumentContent(DOCUMENT_ID));
+            assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+        }
+    }
+
+    // Version 002 (enfant)
+
+    @Nested
+    class QuandDocumentEstInscriptionEnfantV002 {
+
+        private DocumentEntity docInsEnfant;
+
+        @BeforeEach
+        void setUp() {
+            docInsEnfant = buildDocument("INS-ENFANT-002", OWNER_USER_ID);
+            when(documentService.findById(DOCUMENT_ID)).thenReturn(docInsEnfant);
+        }
+
+        /**
+         * L'ENSEIGNANT (non propriétaire) peut accéder à INS-ENFANT-002.
+         */
+        @Test
+        void enseignantNonProprietairePeutAccederInscriptionEnfant() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            // hasRole("ROLE_ENSEIGNANT") = true => court-circuit && => hasRole("ROLE_ADMIN") non évalué
+            when(securityContext.hasRole("ROLE_ENSEIGNANT")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        /**
+         * L'ADMIN (non propriétaire) peut accéder à INS-ENFANT-002.
+         */
+        @Test
+        void adminNonProprietairePeutAccederInscriptionEnfant() {
+            givenAuthenticatedNonOwner(OTHER_USERNAME);
+            when(securityContext.hasRole("ROLE_ENSEIGNANT")).thenReturn(false);
+            when(securityContext.hasRole("ROLE_ADMIN")).thenReturn(true);
+            when(documentService.getDocumentContent(DOCUMENT_ID)).thenReturn(FAKE_PDF_CONTENT);
+
+            ResponseEntity<byte[]> response = documentController.getDocumentContent(DOCUMENT_ID);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertArrayEquals(FAKE_PDF_CONTENT, response.getBody());
+        }
+
+        /**
+         * Le TRESORIER (non propriétaire) ne doit PAS pouvoir accéder à INS-ENFANT-002.
          */
         @Test
         void tresorierNePeutPasAccederInscriptionEnfant() {

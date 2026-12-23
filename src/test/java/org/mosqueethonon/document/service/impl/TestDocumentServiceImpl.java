@@ -8,13 +8,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mosqueethonon.common.security.ApplicationConfiguration;
+import org.mosqueethonon.document.entity.DocumentArchiveEntity;
 import org.mosqueethonon.document.entity.DocumentEntity;
 import org.mosqueethonon.document.entity.DocumentMetadataEntity;
 import org.mosqueethonon.document.enums.DocumentMetadataKeyEnum;
 import org.mosqueethonon.common.exception.ResourceNotFoundException;
+import org.mosqueethonon.document.repository.DocumentArchiveRepository;
 import org.mosqueethonon.document.repository.DocumentRepository;
 import org.mosqueethonon.document.service.DocumentGenerator;
 import org.mosqueethonon.document.service.PdfGeneratorService;
@@ -25,6 +28,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -41,7 +47,12 @@ public class TestDocumentServiceImpl {
     private DocumentRepository documentRepository;
 
     @Mock
+    private DocumentArchiveRepository documentArchiveRepository;
+
+    @Mock
     private PdfGeneratorService pdfGeneratorService;
+
+    private static final LocalDateTime MAINTENANT = LocalDateTime.of(2027, 1, 15, 10, 30, 0);
 
     private ApplicationConfiguration applicationConfiguration;
 
@@ -54,7 +65,8 @@ public class TestDocumentServiceImpl {
         applicationConfiguration = new ApplicationConfiguration();
         applicationConfiguration.setDocuments(documents);
 
-        documentService = new DocumentServiceImpl(documentRepository, pdfGeneratorService, applicationConfiguration);
+        documentService = new DocumentServiceImpl(documentRepository, documentArchiveRepository, pdfGeneratorService,
+                applicationConfiguration, clockFixe());
     }
 
     // -----------------------------------------------------------------------
@@ -342,8 +354,204 @@ public class TestDocumentServiceImpl {
     }
 
     // -----------------------------------------------------------------------
+    // Archivage avant régénération
+    // -----------------------------------------------------------------------
+
+    @Test
+    public void testRegenerationArchiveLAncienPdfAvantDeLEcraser() throws IOException {
+        // GIVEN
+        FakeDocumentGenerator<Object> generator = generateurRegeneration("TYPE-002", "h2");
+        Path current = creerFichierCourant("ANCIEN");
+        DocumentEntity existingDoc = documentExistant(5L, "TYPE-001", "h1");
+
+        when(documentRepository.findByChemin("TYPE/2025/fichier.pdf")).thenReturn(Optional.of(existingDoc));
+        when(pdfGeneratorService.generatePdf(anyString(), anyMap())).thenReturn("NOUVEAU".getBytes(StandardCharsets.UTF_8));
+        when(documentRepository.save(any(DocumentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // WHEN
+        DocumentEntity result = documentService.generateOrUpdateDocument(generator, new Object());
+
+        // THEN
+        Path archive = tempDir.resolve("TYPE/2025/archives/fichier_20270115-103000.pdf");
+        assertEquals("ANCIEN", new String(readFile(archive), StandardCharsets.UTF_8));
+        assertEquals("NOUVEAU", new String(readFile(current), StandardCharsets.UTF_8));
+
+        ArgumentCaptor<DocumentArchiveEntity> captor = ArgumentCaptor.forClass(DocumentArchiveEntity.class);
+        verify(documentArchiveRepository).save(captor.capture());
+        DocumentArchiveEntity saved = captor.getValue();
+        assertEquals(5L, saved.getIdDocument());
+        assertEquals("TYPE-001", saved.getCode());
+        assertEquals("h1", saved.getHash());
+        assertEquals("TYPE/2025/archives/fichier_20270115-103000.pdf", saved.getChemin());
+        assertEquals(MAINTENANT, saved.getDateArchivage());
+
+        assertEquals("TYPE-002", result.getCode());
+        assertEquals("h2", result.getHash());
+    }
+
+    @Test
+    public void testRegenerationSansChangementDeCodeArchiveAussi() throws IOException {
+        // GIVEN
+        FakeDocumentGenerator<Object> generator = generateurRegeneration("TYPE-001", "h2");
+        creerFichierCourant("ANCIEN");
+        DocumentEntity existingDoc = documentExistant(5L, "TYPE-001", "h1");
+
+        when(documentRepository.findByChemin("TYPE/2025/fichier.pdf")).thenReturn(Optional.of(existingDoc));
+        when(pdfGeneratorService.generatePdf(anyString(), anyMap())).thenReturn("NOUVEAU".getBytes(StandardCharsets.UTF_8));
+        when(documentRepository.save(any(DocumentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // WHEN
+        documentService.generateOrUpdateDocument(generator, new Object());
+
+        // THEN
+        verify(documentArchiveRepository, times(1)).save(any(DocumentArchiveEntity.class));
+        assertTrue(Files.exists(tempDir.resolve("TYPE/2025/archives/fichier_20270115-103000.pdf")));
+    }
+
+    @Test
+    public void testHashInchangePasDArchive() throws IOException {
+        // GIVEN
+        FakeDocumentGenerator<Object> generator = generateurRegeneration("TYPE-001", "h1");
+        creerFichierCourant("ANCIEN");
+        DocumentEntity existingDoc = documentExistant(5L, "TYPE-001", "h1");
+
+        when(documentRepository.findByChemin("TYPE/2025/fichier.pdf")).thenReturn(Optional.of(existingDoc));
+
+        // WHEN
+        documentService.generateOrUpdateDocument(generator, new Object());
+
+        // THEN
+        verifyNoInteractions(documentArchiveRepository);
+        assertFalse(Files.exists(tempDir.resolve("TYPE/2025/archives")));
+    }
+
+    @Test
+    public void testRegenerationFichierCourantAbsentPasDArchiveNiErreur() {
+        // GIVEN
+        FakeDocumentGenerator<Object> generator = generateurRegeneration("TYPE-002", "h2");
+        DocumentEntity existingDoc = documentExistant(5L, "TYPE-001", "h1");
+
+        when(documentRepository.findByChemin("TYPE/2025/fichier.pdf")).thenReturn(Optional.of(existingDoc));
+        when(pdfGeneratorService.generatePdf(anyString(), anyMap())).thenReturn("NOUVEAU".getBytes(StandardCharsets.UTF_8));
+        when(documentRepository.save(any(DocumentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // WHEN
+        DocumentEntity result = documentService.generateOrUpdateDocument(generator, new Object());
+
+        // THEN
+        verifyNoInteractions(documentArchiveRepository);
+        assertEquals("h2", result.getHash());
+        assertEquals("NOUVEAU", new String(readFile(tempDir.resolve("TYPE/2025/fichier.pdf")), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void testDeuxRegenerationsMemeSecondeNEcrasentPasLArchive() throws IOException {
+        // GIVEN
+        FakeDocumentGenerator<Object> generator1 = generateurRegeneration("TYPE-002", "h2");
+        FakeDocumentGenerator<Object> generator2 = generateurRegeneration("TYPE-003", "h3");
+        creerFichierCourant("V1");
+        DocumentEntity existingDoc = documentExistant(5L, "TYPE-001", "h1");
+
+        when(documentRepository.findByChemin("TYPE/2025/fichier.pdf")).thenReturn(Optional.of(existingDoc));
+        when(pdfGeneratorService.generatePdf(anyString(), anyMap()))
+                .thenReturn("V2".getBytes(StandardCharsets.UTF_8), "V3".getBytes(StandardCharsets.UTF_8));
+        when(documentRepository.save(any(DocumentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // WHEN
+        documentService.generateOrUpdateDocument(generator1, new Object());
+        documentService.generateOrUpdateDocument(generator2, new Object());
+
+        // THEN
+        Path archive1 = tempDir.resolve("TYPE/2025/archives/fichier_20270115-103000.pdf");
+        Path archive2 = tempDir.resolve("TYPE/2025/archives/fichier_20270115-103000_2.pdf");
+        assertEquals("V1", new String(readFile(archive1), StandardCharsets.UTF_8));
+        assertEquals("V2", new String(readFile(archive2), StandardCharsets.UTF_8));
+        assertEquals("V3", new String(readFile(tempDir.resolve("TYPE/2025/fichier.pdf")), StandardCharsets.UTF_8));
+        verify(documentArchiveRepository, times(2)).save(any(DocumentArchiveEntity.class));
+    }
+
+    @Test
+    public void testDeleteDocumentSupprimeAussiLesArchives() throws IOException {
+        // GIVEN
+        DocumentEntity doc = documentExistant(1L, "TYPE-001", "h1");
+        Path current = creerFichierCourant("COURANT");
+        Path archive1 = tempDir.resolve("TYPE/2025/archives/fichier_20270101-100000.pdf");
+        Path archive2 = tempDir.resolve("TYPE/2025/archives/fichier_20270102-100000.pdf");
+        Files.createDirectories(archive1.getParent());
+        Files.write(archive1, "A1".getBytes(StandardCharsets.UTF_8));
+        Files.write(archive2, "A2".getBytes(StandardCharsets.UTF_8));
+
+        DocumentArchiveEntity a1 = archiveEntity("TYPE/2025/archives/fichier_20270101-100000.pdf");
+        DocumentArchiveEntity a2 = archiveEntity("TYPE/2025/archives/fichier_20270102-100000.pdf");
+        when(documentRepository.findById(1L)).thenReturn(Optional.of(doc));
+        when(documentArchiveRepository.findByIdDocument(1L)).thenReturn(List.of(a1, a2));
+
+        // WHEN
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            documentService.deleteDocument(1L);
+
+            // THEN
+            verify(documentArchiveRepository).deleteByIdDocument(1L);
+            verify(documentRepository).delete(doc);
+            assertTrue(Files.exists(archive1), "Les archives ne doivent pas être supprimées avant le commit");
+
+            for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        assertFalse(Files.exists(current));
+        assertFalse(Files.exists(archive1));
+        assertFalse(Files.exists(archive2));
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    private Clock clockFixe() {
+        ZoneId zone = ZoneId.of("Europe/Paris");
+        return Clock.fixed(MAINTENANT.atZone(zone).toInstant(), zone);
+    }
+
+    private FakeDocumentGenerator<Object> generateurRegeneration(String code, String hash) {
+        return FakeDocumentGenerator.builder()
+                .code(code)
+                .path("TYPE")
+                .templateName("documents/type")
+                .fileName("fichier.pdf")
+                .annee("2025")
+                .idUtilisateur(9L)
+                .hash(hash)
+                .templateVariables(Map.of())
+                .metadata(List.of())
+                .build();
+    }
+
+    private DocumentEntity documentExistant(Long id, String code, String hash) {
+        DocumentEntity doc = new DocumentEntity();
+        doc.setId(id);
+        doc.setCode(code);
+        doc.setChemin("TYPE/2025/fichier.pdf");
+        doc.setHash(hash);
+        return doc;
+    }
+
+    private Path creerFichierCourant(String contenu) throws IOException {
+        Path current = tempDir.resolve("TYPE/2025/fichier.pdf");
+        Files.createDirectories(current.getParent());
+        Files.write(current, contenu.getBytes(StandardCharsets.UTF_8));
+        return current;
+    }
+
+    private DocumentArchiveEntity archiveEntity(String chemin) {
+        DocumentArchiveEntity archive = new DocumentArchiveEntity();
+        archive.setChemin(chemin);
+        return archive;
+    }
 
     private byte[] readFile(Path path) {
         try {

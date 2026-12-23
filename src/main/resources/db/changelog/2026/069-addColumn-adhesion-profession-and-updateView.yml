@@ -1,0 +1,52 @@
+databaseChangeLog:
+  - changeSet:
+      id: 069-addColumn-adhesion-profession-and-updateView
+      author: Aymen
+      changes:
+        - addColumn:
+            tableName: adhesion
+            schemaName: moth
+            columns:
+              - column:
+                  name: cdadheprofession
+                  type: VARCHAR(5)
+
+        - addForeignKeyConstraint:
+            baseTableName: adhesion
+            baseTableSchemaName: moth
+            baseColumnNames: cdadheprofession
+            constraintName: fk_adhesion_profession
+            referencedTableName: ref_profession
+            referencedTableSchemaName: moth
+            referencedColumnNames: cdprofcode
+
+        - sql:
+            sql: |
+              DROP VIEW IF EXISTS moth.v_adhesion_light CASCADE;
+
+              CREATE OR REPLACE VIEW moth.v_adhesion_light AS
+              SELECT a.idadhe AS id,
+                  a.txadhenom AS nom,
+                  a.txadheprenom AS prenom,
+                  a.txadheville AS ville,
+                  a.cdadhestatut AS statut,
+                  COALESCE((a.mtadheautre)::numeric, t.mttari) AS montant,
+                  a.dtadheinscription AS dateinscription,
+                  d.iddocu AS iddocument,
+                  EXISTS (
+                      SELECT 1 FROM moth.document_request dr
+                      WHERE dr.cddoretype = 'ADHESION'
+                        AND dr.iddorebusi = a.idadhe
+                        AND dr.cddorestatut = 'PENDING'
+                  ) AS documentpending,
+                  a.txadhemobile AS mobile,
+                  a.txadheemail AS email,
+                  a.cdadheprofession AS profession,
+                  tr.txtradfr AS libelleprofession
+              FROM (moth.adhesion a
+                   JOIN moth.tarif t ON ((t.idtari = a.idtari)))
+                   LEFT JOIN (moth.document_metadata dm
+                       JOIN moth.document d ON d.iddocu = dm.iddocu)
+                   ON (dm.cddomecle = 'ID_ADHESION' AND dm.txdomevaleur = a.idadhe::text)
+                   LEFT JOIN moth.ref_traduction tr
+                   ON (tr.cdtradcle = 'cdprofcode' AND tr.cdtradvaleur = a.cdadheprofession);

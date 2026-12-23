@@ -32,7 +32,7 @@ public class TestInscriptionEnfantDocumentGenerator {
 
     @Test
     public void testGetCode() {
-        assertEquals("INS-ENFANT-001", generator.getCode());
+        assertEquals("INS-ENFANT-002", generator.getCode());
     }
 
     @Test
@@ -42,7 +42,7 @@ public class TestInscriptionEnfantDocumentGenerator {
 
     @Test
     public void testGetTemplateName() {
-        assertEquals("documents/ins-enfant-001", generator.getTemplateName());
+        assertEquals("documents/ins-enfant-002", generator.getTemplateName());
     }
 
     @Test
