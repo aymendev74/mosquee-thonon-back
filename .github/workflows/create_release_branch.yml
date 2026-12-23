@@ -23,7 +23,7 @@ jobs:
           echo "🛠 Vérification de la branche actuelle..."
           CURRENT_BRANCH=${GITHUB_REF_NAME}
 
-          if ["$CURRENT_BRANCH" != "master"]; then
+          if [ "$CURRENT_BRANCH" != "master" ]; then
             echo "❌ Prepare Release non autorisée : la branche sélectionnée ($CURRENT_BRANCH) n'est pas le 'master'"
             exit 1
           fi
@@ -52,4 +52,15 @@ jobs:
             RELEASE_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout | sed 's/-SNAPSHOT//')
             BRANCH_NAME_SUFFIX=$(echo $RELEASE_VERSION | awk -F. '{print $1".x"}')
             NEXT_SNAPSHOT_VERSION=$(echo $RELEASE_VERSION | awk -F. '{$1+=1; $2=0; $3=0; print $1"."$2"."$3"-SNAPSHOT"}')
-            mvn release:branch -DbranchName="release-$BRANCH_NAME_SUFFIX" -DdevelopmentVersion=$NEXT_SNAPSHOT_VERSION
+            RELEASE_BRANCH="release-$BRANCH_NAME_SUFFIX"
+            mvn -B release:branch -DbranchName="$RELEASE_BRANCH" -DdevelopmentVersion="$NEXT_SNAPSHOT_VERSION"
+
+            # Premier tag (X.0.0) dans la foulée, comme côté front. Si cette partie échoue, la
+            # branche existe déjà : lancer « Release nouveau tag » dessus suffit à terminer.
+            echo "🚀 Release de la version $RELEASE_VERSION..."
+            NEXT_MINOR_VERSION=$(echo $RELEASE_VERSION | awk -F. '{print $1"."$2+1".0-SNAPSHOT"}')
+            mvn -B release:clean
+            git fetch origin "$RELEASE_BRANCH"
+            git checkout -B "$RELEASE_BRANCH" FETCH_HEAD
+            mvn -B release:prepare -DreleaseVersion="$RELEASE_VERSION" -DdevelopmentVersion="$NEXT_MINOR_VERSION"
+            mvn -B release:perform

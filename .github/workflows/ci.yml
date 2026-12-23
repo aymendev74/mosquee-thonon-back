@@ -21,9 +21,13 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: 'Environnement de déploiement (staging | production)'
+        description: 'Environnement de déploiement'
         required: true
         default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
 
 jobs:
   build:
