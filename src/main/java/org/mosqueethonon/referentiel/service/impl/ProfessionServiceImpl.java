@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import org.mosqueethonon.referentiel.repository.ProfessionRepository;
 import org.mosqueethonon.referentiel.service.ProfessionService;
 import org.mosqueethonon.referentiel.v1.dto.ProfessionDto;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import java.text.Collator;
 import java.util.Comparator;
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-@Component
+@Service
 @AllArgsConstructor
 public class ProfessionServiceImpl implements ProfessionService {
 

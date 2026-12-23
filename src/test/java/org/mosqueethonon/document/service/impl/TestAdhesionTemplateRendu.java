@@ -17,14 +17,14 @@ import java.util.regex.Pattern;
 /**
  * Vérifie le rendu HTML du template adhesion-002 (profession et consentement).
  */
-public class TestAdhesionTemplateRendu {
+class TestAdhesionTemplateRendu {
 
     private static final String TEMPLATE = "documents/adhesion-002";
 
     private SpringTemplateEngine templateEngine;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");
@@ -35,7 +35,7 @@ public class TestAdhesionTemplateRendu {
     }
 
     @Test
-    public void testRenduAvecProfessionAfficheLaProfessionEtLeConsentement() {
+    void testRenduAvecProfessionAfficheLaProfessionEtLeConsentement() {
         String html = render("Électricien / Électricienne", "0601020304");
 
         assertTrue(html.contains("Profession :"));
@@ -44,7 +44,7 @@ public class TestAdhesionTemplateRendu {
     }
 
     @Test
-    public void testRenduSansProfessionNAffichePasLaLigneProfession() {
+    void testRenduSansProfessionNAffichePasLaLigneProfession() {
         String html = render(null, "0601020304");
 
         assertFalse(html.contains("Profession :"));
@@ -52,7 +52,7 @@ public class TestAdhesionTemplateRendu {
     }
 
     @Test
-    public void testEspacementPorteParLeDernierBlocAffiche() {
+    void testEspacementPorteParLeDernierBlocAffiche() {
         Pattern ouvertureBlocMobile = Pattern.compile("<div([^>]*)>\\s*Tél\\. Mobile");
         Pattern ouvertureBlocProfession = Pattern.compile("<div([^>]*)>\\s*Profession :");
 

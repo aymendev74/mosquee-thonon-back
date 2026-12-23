@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class TestProfessionServiceImpl {
+class TestProfessionServiceImpl {
 
     @Mock
     private ProfessionRepository professionRepository;
@@ -27,7 +27,7 @@ public class TestProfessionServiceImpl {
     private List<ProfessionDto> professions;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         this.professions = List.of(
                 new ProfessionDto("B1", "Zingueur"),
                 new ProfessionDto("A1", "Électricien"),
@@ -35,7 +35,7 @@ public class TestProfessionServiceImpl {
     }
 
     @Test
-    public void testFindAllTrieParLibelleEnOrdreFrancais() {
+    void testFindAllTrieParLibelleEnOrdreFrancais() {
         when(professionRepository.findAllWithLibelle()).thenReturn(professions);
 
         List<String> libelles = professionService.findAll().stream().map(ProfessionDto::libelle).toList();
@@ -44,7 +44,7 @@ public class TestProfessionServiceImpl {
     }
 
     @Test
-    public void testFindAllNeFaitQuUnAppelAuRepository() {
+    void testFindAllNeFaitQuUnAppelAuRepository() {
         when(professionRepository.findAllWithLibelle()).thenReturn(professions);
 
         professionService.findAll();
@@ -54,7 +54,7 @@ public class TestProfessionServiceImpl {
     }
 
     @Test
-    public void testExistsDelegueAuRepository() {
+    void testExistsDelegueAuRepository() {
         when(professionRepository.existsByCode("A1")).thenReturn(true);
         when(professionRepository.existsByCode("ZZ")).thenReturn(false);
 
@@ -63,14 +63,14 @@ public class TestProfessionServiceImpl {
     }
 
     @Test
-    public void testFindLibelleRenvoieLeLibelleDuCode() {
+    void testFindLibelleRenvoieLeLibelleDuCode() {
         when(professionRepository.findAllWithLibelle()).thenReturn(professions);
 
         assertEquals(Optional.of("Électricien"), professionService.findLibelle("A1"));
     }
 
     @Test
-    public void testFindLibelleVideSiCodeInconnu() {
+    void testFindLibelleVideSiCodeInconnu() {
         when(professionRepository.findAllWithLibelle()).thenReturn(professions);
 
         assertTrue(professionService.findLibelle("ZZ").isEmpty());

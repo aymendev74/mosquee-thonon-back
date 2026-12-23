@@ -16,12 +16,12 @@ import java.util.Map;
 /**
  * Vérifie que les fiches d'inscription v002 n'affichent plus la mention « ANNEE SCOLAIRE ».
  */
-public class TestInscriptionTemplatesRendu {
+class TestInscriptionTemplatesRendu {
 
     private SpringTemplateEngine templateEngine;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");
@@ -32,7 +32,7 @@ public class TestInscriptionTemplatesRendu {
     }
 
     @Test
-    public void testInscriptionAdulte002AfficheLaPeriodeSansLaMention() {
+    void testInscriptionAdulte002AfficheLaPeriodeSansLaMention() {
         String html = templateEngine.process("documents/ins-adulte-002", variablesCommunes());
 
         assertTrue(html.contains("2025-2026"));
@@ -40,7 +40,7 @@ public class TestInscriptionTemplatesRendu {
     }
 
     @Test
-    public void testInscriptionEnfant002AfficheLaPeriodeSansLaMention() {
+    void testInscriptionEnfant002AfficheLaPeriodeSansLaMention() {
         Context context = variablesCommunes();
         context.setVariable("eleves", List.of(Map.of("nom", "Dupont", "prenom", "Léa",
                 "dateNaissance", "01/01/2015", "niveau", "CE1", "niveauInterne", "N1")));

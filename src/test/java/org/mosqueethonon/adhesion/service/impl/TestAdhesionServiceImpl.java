@@ -490,8 +490,9 @@ public class TestAdhesionServiceImpl {
         when(adhesionRepository.findById(id)).thenReturn(Optional.of(adhesionEntity));
         when(professionService.exists("ZZZ99")).thenReturn(false);
 
+        AdhesionSaveCriteria criteria = AdhesionSaveCriteria.builder().build();
         assertThrows(BadRequestException.class,
-                () -> adhesionService.updateAdhesion(id, adhesionDto, AdhesionSaveCriteria.builder().build()));
+                () -> adhesionService.updateAdhesion(id, adhesionDto, criteria));
 
         verify(adhesionRepository, never()).save(any());
     }
